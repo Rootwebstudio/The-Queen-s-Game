@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>The Queen's Game | 2v2 Arena</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Montserrat:wght@700;900&amp;family=JetBrains+Mono:wght@500&amp;family=Material+Symbols+Outlined:wght@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "surface-tint": "#ffb2b8",
+                    "surface-dim": "#111319",
+                    "tertiary-container": "#27a475",
+                    "on-tertiary-container": "#00311f",
+                    "primary": "#ffb2b8",
+                    "on-error": "#690005",
+                    "surface-variant": "#33343b",
+                    "on-primary-fixed-variant": "#91002d",
+                    "on-primary": "#67001d",
+                    "inverse-on-surface": "#2e3037",
+                    "secondary": "#ddfcff",
+                    "surface-container-highest": "#33343b",
+                    "on-primary-container": "#5b0018",
+                    "secondary-fixed": "#74f5ff",
+                    "surface-bright": "#373940",
+                    "error": "#ffb4ab",
+                    "tertiary": "#69dba8",
+                    "surface": "#111319",
+                    "outline": "#ae8789",
+                    "error-container": "#93000a",
+                    "on-secondary-fixed": "#002022",
+                    "on-surface": "#e2e2eb",
+                    "on-tertiary-fixed-variant": "#005237",
+                    "on-primary-fixed": "#40000f",
+                    "on-tertiary": "#003825",
+                    "surface-container-high": "#282a30",
+                    "tertiary-fixed-dim": "#69dba8",
+                    "inverse-surface": "#e2e2eb",
+                    "outline-variant": "#5e3e41",
+                    "on-tertiary-fixed": "#002114",
+                    "tertiary-fixed": "#86f8c3",
+                    "on-background": "#e2e2eb",
+                    "inverse-primary": "#be003d",
+                    "on-surface-variant": "#e8bcbe",
+                    "on-secondary": "#00363a",
+                    "surface-container-low": "#191b22",
+                    "surface-container": "#1e1f26",
+                    "on-error-container": "#ffdad6",
+                    "primary-fixed-dim": "#ffb2b8",
+                    "primary-fixed": "#ffdadb",
+                    "primary-container": "#ff506e",
+                    "surface-container-lowest": "#0c0e14",
+                    "on-secondary-container": "#006a70",
+                    "on-secondary-fixed-variant": "#004f54",
+                    "background": "#111319",
+                    "secondary-container": "#00f1fe",
+                    "secondary-fixed-dim": "#00dbe7"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.25rem",
+                    "lg": "0.5rem",
+                    "xl": "0.75rem",
+                    "full": "9999px"
+            },
+            "spacing": {
+                    "grid-gutter": "16px",
+                    "board-gap": "2px",
+                    "unit": "4px",
+                    "container-padding": "24px"
+            },
+            "fontFamily": {
+                    "label-mono": ["JetBrains Mono"],
+                    "headline-md-mobile": ["Montserrat"],
+                    "body-lg": ["Inter"],
+                    "display-lg": ["Montserrat"],
+                    "headline-md": ["Montserrat"],
+                    "body-sm": ["Inter"]
+            }
+          }
+        }
+      }
+    </script>
+<style>
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .rainbow-glow {
+            box-shadow: 0 0 20px rgba(255, 178, 184, 0.3), 0 0 40px rgba(0, 219, 231, 0.2);
+        }
+        .chess-tile-dark { background-color: rgba(30, 31, 38, 0.8); }
+        .chess-tile-light { background-color: rgba(55, 57, 64, 0.4); }
+        .rainbow-text {
+            background: linear-gradient(to right, #ffb2b8, #00dbe7, #69dba8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .timer-active-anim {
+            animation: pulse-border 2s infinite;
+        }
+        @keyframes pulse-border {
+            0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(255, 255, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+        }
+        .piece-svg {
+            width: 80%;
+            height: 80%;
+            filter: drop-shadow(0 0 8px currentColor);
+            transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+        }
+        .chess-tile {
+            position: relative;
+            transition: background-color 0.2s ease;
+        }
+        .chess-tile:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+            cursor: pointer;
+        }
+        .chess-tile.selected {
+            background-color: rgba(255, 241, 0, 0.2) !important;
+            box-shadow: inset 0 0 15px rgba(255, 241, 0, 0.3);
+        }
+        .chess-tile.valid-move::after {
+            content: '';
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: rgba(105, 219, 168, 0.6);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .chess-tile.valid-capture::after {
+            content: '';
+            position: absolute;
+            width: 80%;
+            height: 80%;
+            border: 4px solid rgba(255, 80, 110, 0.4);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .chess-tile.last-move-from {
+            background-color: rgba(0, 241, 254, 0.1) !important;
+        }
+        .chess-tile.last-move-to {
+            background-color: rgba(0, 241, 254, 0.2) !important;
+        }
+        .piece-team-cyan { color: #00f1fe; stroke: #00f1fe; }
+        .piece-team-magenta { color: #ff506e; stroke: #ff506e; }
+        
+        .neon-input {
+            background: #0c0e14 !important;
+            border: 1px solid rgba(255,255,255,0.1);
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff;
+            caret-color: #00f1fe;
+            transition: all 0.3s ease;
+        }
+        .neon-input::placeholder { color: rgba(226, 226, 235, 0.45); }
+        .neon-input:-webkit-autofill,
+        .neon-input:-webkit-autofill:hover,
+        .neon-input:-webkit-autofill:focus {
+            -webkit-text-fill-color: #ffffff;
+            -webkit-box-shadow: 0 0 0 1000px #0c0e14 inset;
+            transition: background-color 9999s ease-out 0s;
+        }
+        .neon-input:focus {
+            border-color: #ffb2b8;
+            box-shadow: 0 0 10px rgba(255, 178, 184, 0.3);
+            outline: none;
+        }
+        .shimmer {
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent);
+            background-size: 200% 100%;
+            animation: shimmer 2s infinite linear;
+        }
+        @keyframes shimmer {
+            from { background-position: 200% 0; }
+            to { background-position: -200% 0; }
+        }
+        .ambient-background {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            overflow: hidden;
+            pointer-events: none;
+            background: #0c0e14;
+        }
+        .ambient-background::before,
+        .ambient-background::after {
+            content: '';
+            position: absolute;
+            width: 75vmax;
+            height: 75vmax;
+            border-radius: 50%;
+            filter: blur(70px);
+            opacity: .24;
+            animation: drift-colors 18s ease-in-out infinite alternate;
+        }
+        .ambient-background::before {
+            top: -42vmax;
+            left: -22vmax;
+            background: radial-gradient(circle, #00dbe7 0%, #2747a4 35%, transparent 68%);
+        }
+        .ambient-background::after {
+            right: -28vmax;
+            bottom: -45vmax;
+            background: radial-gradient(circle, #ff506e 0%, #7a237b 38%, transparent 70%);
+            animation-delay: -9s;
+        }
+        @keyframes drift-colors {
+            0% { transform: translate3d(-4%, -2%, 0) scale(.94); filter: blur(70px) hue-rotate(0deg); }
+            50% { transform: translate3d(8%, 7%, 0) scale(1.12); filter: blur(92px) hue-rotate(55deg); }
+            100% { transform: translate3d(-2%, 10%, 0) scale(1); filter: blur(75px) hue-rotate(120deg); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .ambient-background::before, .ambient-background::after { animation: none; }
+        }
+        .toast {
+            transform: translateY(1rem);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .2s ease, transform .2s ease;
+        }
+        .toast.is-visible { transform: translateY(0); opacity: 1; }
+    </style>
+</head>
+<body class="bg-background text-on-background font-body-lg overflow-hidden h-screen flex flex-col">
+<div aria-hidden="true" class="ambient-background"></div>
+<!-- Piece Definitions -->
+<svg style="display: none;">
+<symbol fill="none" id="piece-pawn" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewbox="0 0 24 24">
+<path d="M12 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" fill="currentColor" fill-opacity="0.2"></path>
+<path d="M17 21a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2h10z" fill="currentColor" fill-opacity="0.2"></path>
+<path d="M12 11c-2.5 0-4 1.5-4 4s1.5 4 4 4 4-1.5 4-4-1.5-4-4-4z"></path>
+</symbol>
+<symbol fill="none" id="piece-rook" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewbox="0 0 24 24">
+<path d="M4 21h16"></path>
+<path d="M7 21V7l-2-2v2h14V5l-2 2v14"></path>
+<path d="M9 7v3h2V7h2v3h2V7"></path>
+<rect fill="currentColor" fill-opacity="0.2" height="7" width="10" x="7" y="14"></rect>
+</symbol>
+<symbol fill="none" id="piece-knight" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewbox="0 0 24 24">
+<path d="M8 21h8"></path>
+<path d="M12 6C12 6 9 6 9 9C9 12 11 14 11 14L8 21H16L17 14C17 14 19 12 19 9C19 6 16 6 16 6L12 6Z" fill="currentColor" fill-opacity="0.2"></path>
+<path d="M9 9c0-3 3-4 3-4s3 1 3 4"></path>
+<path d="M12 12c.5 0 1-.5 1-1s-.5-1-1-1-1 .5-1 1 .5 1 1 1z" fill="currentColor"></path>
+</symbol>
+<symbol fill="none" id="piece-bishop" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewbox="0 0 24 24">
+<path d="M12 3a3 3 0 0 0-3 3c0 3 3 7 3 7s3-4 3-7a3 3 0 0 0-3-3z" fill="currentColor" fill-opacity="0.2"></path>
+<path d="M8 21h8"></path>
+<path d="M12 13v8"></path>
+<path d="M9 18h6"></path>
+<circle cx="12" cy="6" fill="currentColor" r="1"></circle>
+</symbol>
+<symbol fill="none" id="piece-queen" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewbox="0 0 24 24">
+<path d="M12 4l-3 4-5-2 2 7h12l2-7-5 2-3-4z" fill="currentColor" fill-opacity="0.2"></path>
+<path d="M6 19h12"></path>
+<path d="M12 21v-2"></path>
+<circle cx="12" cy="3" fill="currentColor" r="1"></circle>
+<circle cx="4" cy="6" fill="currentColor" r="1"></circle>
+<circle cx="20" cy="6" fill="currentColor" r="1"></circle>
+</symbol>
+</svg>
+<header class="flex justify-between items-center w-full px-4 sm:px-6 z-50 fixed top-0 bg-surface/20 backdrop-blur-xl border-b border-outline-variant/10 py-4 sm:py-6">
+<div class="flex items-center gap-8">
+<h1 class="font-display-lg text-2xl sm:text-4xl md:text-5xl font-black tracking-tighter bg-gradient-to-r from-primary via-[#ff0055] to-secondary bg-clip-text text-transparent uppercase cursor-default">The Queen's Game</h1>
+</div>
+<div class="flex items-center gap-4">
+<div class="hidden sm:block text-right">
+<p class="font-label-mono text-[10px] text-on-surface-variant">2v2 Chromatic Arena</p>
+</div>
+</div>
+</header>
+<div class="flex flex-1 h-full overflow-hidden pt-20 sm:pt-24 relative z-10">
+<div class="flex-1 flex flex-col items-center justify-center relative overflow-hidden" id="main-container">
+<!-- LOBBY STATE -->
+<div class="w-full h-full flex flex-col items-center justify-start py-8 px-8 overflow-y-auto" id="lobby-state">
+<div class="max-w-5xl w-full flex flex-col items-center">
+<h2 class="text-3xl sm:text-4xl font-display-lg rainbow-text mb-2 text-center uppercase tracking-tighter">Assemble Your Alliance</h2>
+<p class="text-sm text-on-surface-variant/70 text-center mb-6">Choose an open seat, set your display name, then share the room code with your team.</p>
+<!-- Room Control Section -->
+<div class="w-full max-w-2xl grid grid-cols-1 md:grid-cols-2 gap-4 mb-10">
+<div class="glass-panel rounded-xl p-4 flex flex-col gap-2">
+<div class="flex items-center justify-between gap-2"><span class="text-[9px] font-label-mono text-on-surface-variant/60 uppercase tracking-widest">Current Room</span><button class="text-[9px] font-label-mono text-secondary-container hover:text-secondary uppercase tracking-widest" onclick="createRoom()">New Room</button></div>
+<div class="flex items-center gap-3">
+<code class="flex-1 bg-black/40 px-3 py-2 rounded font-label-mono text-primary text-sm tracking-widest border border-primary/20" id="my-lobby-code">LOADING...</code>
+<button aria-label="Copy room invitation" class="p-2 rounded bg-surface hover:bg-surface-bright border border-outline-variant/30 text-on-surface-variant transition-colors" onclick="copyLobbyCode(event)">
+<span class="material-symbols-outlined text-sm">content_copy</span>
+</button>
+</div>
+</div>
+<div class="glass-panel rounded-xl p-4 flex flex-col gap-2">
+<span class="text-[9px] font-label-mono text-on-surface-variant/60 uppercase tracking-widest">Join Another Room</span>
+<div class="flex items-center gap-2">
+<input class="flex-1 neon-input px-3 py-2 rounded font-label-mono text-sm uppercase placeholder:opacity-30" id="join-room-input" maxlength="20" placeholder="ROOM-CODE" type="text"/>
+<button class="px-4 py-2 bg-secondary-container text-on-secondary-container rounded font-bold text-xs uppercase tracking-widest hover:scale-105 active:scale-95 transition-transform" onclick="joinRoom()">Join</button>
+</div>
+</div>
+</div>
+<div class="w-full max-w-2xl glass-panel rounded-xl p-4 mb-6 flex flex-col sm:flex-row sm:items-center gap-3">
+<label for="player-name" class="text-[9px] font-label-mono text-on-surface-variant/60 uppercase tracking-widest whitespace-nowrap">Your display name</label>
+<input class="neon-input flex-1 px-3 py-2 rounded font-bold text-sm" id="player-name" maxlength="20" placeholder="Enter your name" type="text"/>
+<button class="px-4 py-2 rounded bg-surface-bright border border-outline-variant/30 text-xs font-bold uppercase tracking-widest hover:bg-surface-variant" onclick="saveProfileName()">Save Name</button>
+</div>
+<p aria-live="polite" class="text-xs font-label-mono text-tertiary text-center -mt-2 mb-6 min-h-5" id="lobby-status"></p>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-8 w-full mb-10">
+<!-- Team Alpha -->
+<div class="space-y-4">
+<div class="flex items-center gap-2 mb-1">
+<span class="w-2 h-2 rounded-full bg-secondary-container shadow-[0_0_10px_#00f1fe]"></span>
+<span class="font-label-mono text-secondary-container text-[10px] uppercase font-bold tracking-widest">Team Alpha</span>
+</div>
+<div class="player-slot glass-panel rounded-2xl p-4 flex flex-col items-center gap-3 min-h-[160px] justify-center transition-all border-dashed border-2 border-secondary-container/30 relative overflow-hidden" id="slot-0"></div>
+<div class="player-slot glass-panel rounded-2xl p-4 flex flex-col items-center gap-3 min-h-[160px] justify-center transition-all border-dashed border-2 border-secondary-container/30 relative overflow-hidden" id="slot-1"></div>
+</div>
+<!-- Team Beta -->
+<div class="space-y-4">
+<div class="flex items-center gap-2 mb-1">
+<span class="w-2 h-2 rounded-full bg-primary-container shadow-[0_0_10px_#ff506e]"></span>
+<span class="font-label-mono text-primary-container text-[10px] uppercase font-bold tracking-widest">Team Beta</span>
+</div>
+<div class="player-slot glass-panel rounded-2xl p-4 flex flex-col items-center gap-3 min-h-[160px] justify-center transition-all border-dashed border-2 border-primary-container/30 relative overflow-hidden" id="slot-2"></div>
+<div class="player-slot glass-panel rounded-2xl p-4 flex flex-col items-center gap-3 min-h-[160px] justify-center transition-all border-dashed border-2 border-primary-container/30 relative overflow-hidden" id="slot-3"></div>
+</div>
+</div>
+<div class="flex flex-col items-center gap-6 pb-20">
+<button class="bg-primary/20 text-on-surface-variant/50 cursor-not-allowed px-16 py-5 rounded-full font-display-lg text-xl uppercase transition-all tracking-widest" disabled="" id="start-game-btn" onclick="startGame()">
+                Start Game (0/4)
+            </button>
+</div>
+</div>
+</div>
+<!-- ARENA STATE -->
+<div class="w-full h-full hidden flex-col lg:flex-row overflow-hidden relative" id="arena-state">
+<main class="flex-1 flex flex-col items-center justify-center p-4 min-h-0 relative">
+<!-- Top Team (Alpha) -->
+<div class="w-full max-w-[600px] flex justify-between mb-4 flex-shrink-0">
+<div class="player-card glass-panel p-2 rounded-xl flex items-center gap-3 min-w-[180px] sm:min-w-[220px] relative overflow-hidden" id="card-0">
+<div class="w-10 h-10 rounded-full border-2 border-secondary-container overflow-hidden bg-surface-container"><img class="w-full h-full object-cover" id="avatar-0" src=""/></div>
+<div class="flex-1">
+<h3 class="font-bold text-xs truncate" id="name-0">...</h3>
+<div class="text-lg font-label-mono text-secondary-container font-bold" id="timer-0">05:00</div>
+</div>
+</div>
+<div class="player-card glass-panel p-2 rounded-xl flex items-center gap-3 min-w-[180px] sm:min-w-[220px] relative overflow-hidden" id="card-1">
+<div class="w-10 h-10 rounded-full border-2 border-secondary-container overflow-hidden bg-surface-container"><img class="w-full h-full object-cover" id="avatar-1" src=""/></div>
+<div class="flex-1">
+<h3 class="font-bold text-xs truncate" id="name-1">...</h3>
+<div class="text-lg font-label-mono text-secondary-container font-bold" id="timer-1">05:00</div>
+</div>
+</div>
+</div>
+<!-- Board -->
+<div class="relative p-1.5 sm:p-2 rounded-xl bg-surface-container-highest/20 glass-panel shadow-2xl z-10 flex-shrink min-h-0 aspect-square max-h-[60vh] lg:max-h-[70vh]">
+<div class="grid grid-cols-8 grid-rows-8 w-full h-full max-w-[500px] max-h-[500px] border-4 border-outline-variant/30 rounded-sm aspect-square" id="board"></div>
+</div>
+<!-- Bottom Team (Beta) -->
+<div class="w-full max-w-[600px] flex justify-between mt-4 flex-shrink-0">
+<div class="player-card glass-panel p-2 rounded-xl flex items-center gap-3 min-w-[180px] sm:min-w-[220px] relative overflow-hidden" id="card-2">
+<div class="w-10 h-10 rounded-full border-2 border-primary-container overflow-hidden bg-surface-container"><img class="w-full h-full object-cover" id="avatar-2" src=""/></div>
+<div class="flex-1">
+<h3 class="font-bold text-xs truncate" id="name-2">...</h3>
+<div class="text-lg font-label-mono text-primary-container font-bold" id="timer-2">05:00</div>
+</div>
+</div>
+<div class="player-card glass-panel p-2 rounded-xl flex items-center gap-3 min-w-[180px] sm:min-w-[220px] relative overflow-hidden" id="card-3">
+<div class="w-10 h-10 rounded-full border-2 border-primary-container overflow-hidden bg-surface-container"><img class="w-full h-full object-cover" id="avatar-3" src=""/></div>
+<div class="flex-1">
+<h3 class="font-bold text-xs truncate" id="name-3">...</h3>
+<div class="text-lg font-label-mono text-primary-container font-bold" id="timer-3">05:00</div>
+</div>
+</div>
+</div>
+</main>
+<!-- Sidebar -->
+<aside class="w-full lg:w-80 glass-panel border-l border-outline-variant/20 flex flex-col z-40 h-auto lg:h-[calc(100vh-80px)]">
+<div class="p-4 grid grid-cols-2 gap-4 border-b border-outline-variant/10">
+<div class="flex flex-col items-center p-3 rounded-xl bg-secondary-container/5 border border-secondary-container/20">
+<span class="text-[9px] font-label-mono text-secondary-container uppercase font-bold tracking-widest">Alpha</span>
+<div class="text-2xl font-display-lg text-secondary-container" id="score-alpha">0</div>
+</div>
+<div class="flex flex-col items-center p-3 rounded-xl bg-primary-container/5 border border-primary-container/20">
+<span class="text-[9px] font-label-mono text-primary-container uppercase font-bold tracking-widest">Beta</span>
+<div class="text-2xl font-display-lg text-primary-container" id="score-beta">0</div>
+</div>
+</div>
+<div class="p-4 border-b border-outline-variant/10" id="retreat-panel"></div>
+<div class="flex-1 min-h-0 flex flex-col">
+<div class="flex-1 min-h-0 overflow-y-auto p-4">
+<div class="font-label-mono text-[10px] space-y-1" id="panel-moves">
+<div class="grid grid-cols-3 py-1 border-b border-white/5 opacity-50 uppercase tracking-widest text-[9px]">
+<span>#</span><span>Alpha</span><span>Beta</span>
+</div>
+<div id="history-log"></div>
+</div>
+</div>
+<div class="border-t border-outline-variant/10 bg-black/10 p-4 flex flex-col gap-2 min-h-[185px]">
+<div class="flex items-center justify-between"><span class="text-[10px] font-label-mono uppercase tracking-widest text-on-surface-variant">Match Chat</span><span class="w-2 h-2 rounded-full bg-tertiary shadow-[0_0_8px_#69dba8]"></span></div>
+<div aria-live="polite" class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1" id="chat-log"></div>
+<div class="flex gap-2">
+<input aria-label="Chat message" class="neon-input min-w-0 flex-1 px-3 py-2 rounded text-xs" id="chat-input" maxlength="180" onkeydown="if(event.key === 'Enter') sendChatMessage()" placeholder="Message your team…" type="text"/>
+<button aria-label="Send chat message" class="px-3 rounded bg-secondary-container text-on-secondary-container hover:brightness-110" onclick="sendChatMessage()"><span class="material-symbols-outlined text-base">send</span></button>
+</div>
+</div>
+</div>
+<div class="p-4 flex flex-col gap-2 bg-surface-container">
+<button class="flex items-center justify-center gap-1 py-2 rounded-lg border border-outline-variant hover:bg-white/5 text-[9px] font-bold uppercase tracking-wider" onclick="leaveRoom()">
+<span class="material-symbols-outlined text-xs">logout</span> LEAVE ROOM
+                    </button>
+<button class="py-3 rounded-lg bg-surface-variant text-on-surface-variant font-black uppercase tracking-widest text-xs transition-all" disabled="" id="turn-indicator">
+                        Waiting for Players
+                    </button>
+</div>
+</aside>
+</div>
+</div>
+</div>
+<!-- Game Over Overlay -->
+<div class="fixed inset-0 z-[120] bg-background/90 backdrop-blur-md hidden flex-col items-center justify-center" id="game-over-overlay" role="dialog" aria-modal="true" aria-labelledby="win-announcement">
+<div class="glass-panel relative p-12 rounded-2xl flex flex-col items-center gap-6 rainbow-glow border-2 border-primary/30 max-w-md w-full mx-4">
+<button aria-label="Close game result" class="absolute self-end -mt-7 -mr-7 w-9 h-9 rounded-full border border-outline-variant/50 bg-surface-container hover:bg-surface-bright text-on-surface flex items-center justify-center" onclick="dismissGameOver()"><span class="material-symbols-outlined text-lg">close</span></button>
+<span aria-label="Trophy" class="text-6xl leading-none" role="img">🏆</span>
+<h2 class="text-5xl font-display-lg rainbow-text uppercase text-center" id="win-announcement">Team Wins!</h2>
+<div class="text-xl font-label-mono text-tertiary mt-2" id="final-score">Alpha 0 - Beta 0</div>
+<p class="text-center text-sm text-on-surface-variant/80 -mt-3 hidden" id="win-reason"></p>
+<button class="w-full border border-outline-variant/60 px-8 py-3 rounded-xl font-bold hover:bg-white/5 transition-colors uppercase tracking-widest text-xs" onclick="dismissGameOver()">View Final Board</button>
+<button class="w-full bg-primary-container text-on-primary-container px-8 py-4 rounded-xl font-bold hover:scale-105 transition-transform uppercase tracking-widest text-sm shadow-lg shadow-primary-container/20 mt-4" onclick="leaveRoom()">Leave Room</button>
+</div>
+</div>
+<div aria-live="polite" class="toast fixed bottom-5 left-1/2 -translate-x-1/2 z-[150] rounded-lg bg-surface-container-high border border-tertiary/40 px-4 py-3 text-sm text-on-surface shadow-xl" id="toast"></div>
+<script>
+    let ROOM_ID = null;
+    const TURN_SEQUENCE = [0, 2, 1, 3]; // Alpha 1 -> Beta 1 -> Alpha 2 -> Beta 2
+    const AVATARS = [
+        makeAvatar('#00f1fe', '#114d6b', '&#9822;'),
+        makeAvatar('#69dba8', '#145746', '&#9820;'),
+        makeAvatar('#ff506e', '#651d48', '&#9819;'),
+        makeAvatar('#c58bff', '#49306b', '&#9821;'),
+        makeAvatar('#ffb454', '#713a1d', '&#9823;'),
+        makeAvatar('#74f5ff', '#233a79', '&#9818;')
+    ];
+    const NAMES = ["Striker", "Guardian", "Warlock", "Rogue"];
+    const INITIAL_BOARD = [
+        ['r','n','b','q','q','b','n','r'],
+        ['p','p','p','p','p','p','p','p'],
+        ['','','','','','','',''],
+        ['','','','','','','',''],
+        ['','','','','','','',''],
+        ['','','','','','','',''],
+        ['P','P','P','P','P','P','P','P'],
+        ['R','N','B','Q','Q','B','N','R']
+    ];
+    const POINTS = { 'p': 1, 'n': 3, 'b': 3, 'r': 5, 'q': 9 };
+    const PIECES = { 'r': 'piece-rook', 'n': 'piece-knight', 'b': 'piece-bishop', 'q': 'piece-queen', 'p': 'piece-pawn' };
+
+    let myLocalSeats = []; 
+    let selectedSq = null;
+    let validMoves = [];
+    let tickerInterval = null;
+    let toastTimer = null;
+    let isGameOverDismissed = false;
+    const PROFILE_KEY = 'QUEENS_GAME_2V2_PROFILE_NAME';
+
+    function makeAvatar(primary, secondary, piece) {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${primary}"/><stop offset="1" stop-color="${secondary}"/></linearGradient><filter id="s"><feGaussianBlur stdDeviation="4"/></filter></defs><rect width="120" height="120" rx="32" fill="#10141d"/><circle cx="92" cy="25" r="33" fill="${primary}" opacity=".5" filter="url(#s)"/><circle cx="23" cy="102" r="38" fill="${secondary}" opacity=".9" filter="url(#s)"/><rect x="9" y="9" width="102" height="102" rx="26" fill="url(#g)" opacity=".72"/><text x="60" y="82" text-anchor="middle" font-size="68" font-family="Georgia,serif" fill="white">${piece}</text></svg>`;
+        return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+    }
+
+    function generateRoomId() {
+        return 'ROOM-' + Math.random().toString(36).substr(2, 6).toUpperCase();
+    }
+
+    function initRoom() {
+        const requestedRoom = new URLSearchParams(location.search).get('room');
+        ROOM_ID = requestedRoom && /^ROOM-[A-Z0-9]{6}$/i.test(requestedRoom) ? requestedRoom.toUpperCase() : generateRoomId();
+        updateRoomDisplay();
+        const nameInput = document.getElementById('player-name');
+        nameInput.value = localStorage.getItem(PROFILE_KEY) || '';
+        nameInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') saveProfileName();
+        });
+    }
+
+    function updateRoomDisplay() {
+        document.getElementById('my-lobby-code').textContent = ROOM_ID;
+        const url = new URL(location.href);
+        url.searchParams.set('room', ROOM_ID);
+        history.replaceState(null, '', url);
+    }
+
+    function showToast(message) {
+        const toast = document.getElementById('toast');
+        toast.textContent = message;
+        toast.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 3000);
+    }
+
+    function setLobbyStatus(message) {
+        document.getElementById('lobby-status').textContent = message;
+    }
+
+    function escapeHTML(value) {
+        return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
+    }
+
+    function getProfileName(fallback) {
+        return (localStorage.getItem(PROFILE_KEY) || '').trim().slice(0, 20) || fallback;
+    }
+
+    function saveProfileName() {
+        const input = document.getElementById('player-name');
+        const name = input.value.trim().replace(/\s+/g, ' ').slice(0, 20);
+        if (!name) {
+            setLobbyStatus('Enter a display name before saving.');
+            input.focus();
+            return;
+        }
+        localStorage.setItem(PROFILE_KEY, name);
+        myLocalSeats.forEach(id => updateName(id, name));
+        setLobbyStatus(`Display name saved as ${name}.`);
+        showToast('Display name saved');
+    }
+
+    function getStoreKey() {
+        return `QUEENS_GAME_2V2_${ROOM_ID}`;
+    }
+
+    function getInitialState() {
+        return {
+            players: {},
+            gameStarted: false,
+            isGameOver: false,
+            board: JSON.parse(JSON.stringify(INITIAL_BOARD)),
+            turn: 0,
+            moves: [],
+            lastMove: null,
+            timeRemaining: [300, 300, 300, 300],
+            lastTickerUpdate: Date.now(),
+            scores: { alpha: 0, beta: 0 },
+            winner: null,
+            chat: [],
+            retreatRequest: null,
+            retreatOutcome: null
+        };
+    }
+
+    function getStore() {
+        try {
+            const state = JSON.parse(localStorage.getItem(getStoreKey())) || getInitialState();
+            state.chat ||= [];
+            state.retreatRequest ??= null;
+            state.retreatOutcome ??= null;
+            return state;
+        } catch { return getInitialState(); }
+    }
+
+    function saveStore(state) {
+        localStorage.setItem(getStoreKey(), JSON.stringify(state));
+        syncUI();
+    }
+
+    function claimSeat(id) {
+        const state = getStore();
+        if (state.players[id]) return; 
+        
+        state.players[id] = {
+            id: id,
+            name: getProfileName(NAMES[id]),
+            avatarIdx: id % AVATARS.length,
+            owner: true // simplified for local-sync logic
+        };
+        
+        if (!myLocalSeats.includes(id)) myLocalSeats.push(id);
+        saveStore(state);
+        setLobbyStatus(`You joined ${id < 2 ? 'Team Alpha' : 'Team Beta'} as ${state.players[id].name}.`);
+    }
+
+    function cycleAvatar(id) {
+        const state = getStore();
+        if (!state.players[id]) return;
+        state.players[id].avatarIdx = (state.players[id].avatarIdx + 1) % AVATARS.length;
+        saveStore(state);
+    }
+
+    function updateName(id, val, shouldSync = true) {
+        const state = getStore();
+        if (!state.players[id]) return;
+        state.players[id].name = val.trim().replace(/\s+/g, ' ').slice(0, 20) || NAMES[id];
+        if (shouldSync) saveStore(state);
+    }
+
+    function startGame() {
+        const state = getStore();
+        if (Object.keys(state.players).length < 4) return;
+        state.gameStarted = true;
+        state.lastTickerUpdate = Date.now();
+        isGameOverDismissed = false;
+        saveStore(state);
+    }
+
+    function createRoom() {
+        ROOM_ID = generateRoomId();
+        myLocalSeats = [];
+        selectedSq = null;
+        validMoves = [];
+        updateRoomDisplay();
+        setLobbyStatus('New room created. Choose a seat to begin.');
+        syncUI();
+    }
+
+    function leaveRoom() {
+        createRoom();
+        document.getElementById('game-over-overlay').classList.add('hidden');
+        document.getElementById('game-over-overlay').classList.remove('flex');
+        showToast('You left the room. A new room is ready.');
+    }
+
+    function dismissGameOver() {
+        isGameOverDismissed = true;
+        document.getElementById('game-over-overlay').classList.add('hidden');
+        document.getElementById('game-over-overlay').classList.remove('flex');
+    }
+
+    function teamForSeat(id) {
+        return id < 2 ? 'ALPHA' : 'BETA';
+    }
+
+    function addSystemMessage(state, text) {
+        state.chat.push({ system: true, text, time: Date.now() });
+        state.chat = state.chat.slice(-60);
+    }
+
+    function sendChatMessage() {
+        const input = document.getElementById('chat-input');
+        const message = input.value.trim().replace(/\s+/g, ' ').slice(0, 180);
+        const state = getStore();
+        if (!message || !state.gameStarted || state.isGameOver) return;
+        const seat = myLocalSeats.includes(state.turn) ? state.turn : myLocalSeats[0];
+        if (seat === undefined || !state.players[seat]) {
+            showToast('Claim a player seat before sending a message.');
+            return;
+        }
+        state.chat.push({ seat, name: state.players[seat].name, text: message, time: Date.now() });
+        state.chat = state.chat.slice(-60);
+        input.value = '';
+        saveStore(state);
+    }
+
+    function proposeRetreat() {
+        const state = getStore();
+        if (!state.gameStarted || state.isGameOver || state.retreatRequest) return;
+        const seat = myLocalSeats[0];
+        if (seat === undefined || !state.players[seat]) {
+            showToast('Claim a player seat before proposing a retreat.');
+            return;
+        }
+        const team = teamForSeat(seat);
+        state.retreatRequest = { team, requestedBy: seat, requestedAt: Date.now() };
+        addSystemMessage(state, `${state.players[seat].name} proposed that Team ${team} retreat. Waiting for teammate approval.`);
+        saveStore(state);
+    }
+
+    function respondToRetreat(accept) {
+        const state = getStore();
+        const request = state.retreatRequest;
+        if (!request || state.isGameOver) return;
+        const responder = myLocalSeats.find(id => teamForSeat(id) === request.team && id !== request.requestedBy);
+        if (responder === undefined) {
+            showToast('Only the proposing player’s teammate can respond.');
+            return;
+        }
+        const responderName = state.players[responder]?.name || 'Teammate';
+        if (!accept) {
+            addSystemMessage(state, `${responderName} declined Team ${request.team}'s retreat proposal.`);
+            state.retreatRequest = null;
+            saveStore(state);
+            return;
+        }
+        const winningTeam = request.team === 'ALPHA' ? 'BETA' : 'ALPHA';
+        state.isGameOver = true;
+        state.winner = winningTeam;
+        state.retreatOutcome = `TEAM ${request.team} RETREATED`;
+        state.retreatRequest = null;
+        addSystemMessage(state, `${responderName} accepted the retreat. Team ${request.team} withdrew from the match.`);
+        saveStore(state);
+    }
+
+    function joinRoom() {
+        const input = document.getElementById('join-room-input').value.trim().toUpperCase();
+        if (/^ROOM-[A-Z0-9]{6}$/.test(input)) {
+            ROOM_ID = input;
+            myLocalSeats = [];
+            selectedSq = null;
+            validMoves = [];
+            updateRoomDisplay();
+            syncUI();
+            const exists = localStorage.getItem(getStoreKey());
+            setLobbyStatus(exists ? `Joined room ${ROOM_ID}. Choose an available seat.` : `Joined room ${ROOM_ID}. This room has no saved lobby in this browser yet.`);
+            document.getElementById('join-room-input').value = '';
+        } else {
+            setLobbyStatus('Use a complete room code in the format ROOM-ABC123.');
+        }
+    }
+
+    async function copyLobbyCode(event) {
+        const invitation = location.origin === 'null'
+            ? ROOM_ID
+            : `${location.origin}${location.pathname}?room=${ROOM_ID}`;
+        let copied = false;
+        try {
+            await navigator.clipboard.writeText(invitation);
+            copied = true;
+        } catch {
+            // Clipboard API is blocked on file:// pages and some embedded browsers.
+            const fallback = document.createElement('textarea');
+            fallback.value = invitation;
+            fallback.setAttribute('readonly', '');
+            fallback.style.position = 'fixed';
+            fallback.style.opacity = '0';
+            document.body.appendChild(fallback);
+            fallback.focus();
+            fallback.select();
+            try { copied = document.execCommand('copy'); } catch { copied = false; }
+            fallback.remove();
+        }
+        if (copied) {
+            const button = event?.currentTarget;
+            const icon = button?.querySelector('.material-symbols-outlined');
+            if (icon) {
+                icon.textContent = 'check';
+                setTimeout(() => icon.textContent = 'content_copy', 2000);
+            }
+            setLobbyStatus(location.origin === 'null' ? 'Room code copied.' : 'Room invitation link copied.');
+            showToast('Copied to clipboard');
+        } else {
+            showToast(`Room code: ${ROOM_ID}`);
+            setLobbyStatus('Copy is blocked here. Share the room code shown above.');
+        }
+    }
+
+    function syncUI() {
+        const state = getStore();
+        
+        if (!state.gameStarted) {
+            document.getElementById('lobby-state').classList.remove('hidden');
+            document.getElementById('arena-state').classList.add('hidden');
+            document.getElementById('game-over-overlay').classList.add('hidden');
+            
+            for (let i = 0; i < 4; i++) {
+                const slot = document.getElementById(`slot-${i}`);
+                const player = state.players[i];
+                if (player) {
+                    const isMine = myLocalSeats.includes(i);
+                    slot.innerHTML = `
+                        <div class="flex flex-col items-center gap-3 w-full animate-in zoom-in duration-300">
+                            <button onclick="${isMine ? `cycleAvatar(${i})` : ''}" class="w-20 h-20 rounded-full overflow-hidden border-2 transition-transform ${isMine ? 'hover:scale-110 active:scale-95 cursor-pointer' : 'cursor-default'} ${i < 2 ? 'border-secondary-container shadow-[0_0_15px_#00f1fe66]' : 'border-primary-container shadow-[0_0_15px_#ff506e66]'}">
+                                <img src="${AVATARS[player.avatarIdx]}" class="w-full h-full object-cover">
+                            </button>
+                            ${isMine ? 
+                                `<input aria-label="Your player name" maxlength="20" type="text" value="${escapeHTML(player.name)}" onchange="updateName(${i}, this.value)" class="neon-input w-3/4 text-center py-1 rounded font-bold text-sm">` :
+                                `<div class="font-bold text-sm text-on-surface">${escapeHTML(player.name)}</div>`
+                            }
+                            <p class="text-[9px] font-label-mono text-tertiary uppercase tracking-widest">${isMine ? 'Your Seat' : 'Occupied'}</p>
+                        </div>
+                    `;
+                    slot.classList.remove('border-dashed');
+                    slot.classList.add('border-solid');
+                    if (isMine) slot.classList.add('shimmer'); else slot.classList.remove('shimmer');
+                } else {
+                    slot.innerHTML = `<button onclick="claimSeat(${i})" class="text-xs font-label-mono text-on-surface-variant/60 hover:text-on-surface flex flex-col items-center gap-2">
+                        <span class="material-symbols-outlined text-2xl">person_add</span>
+                        Claim Seat
+                    </button>`;
+                    slot.classList.add('border-dashed');
+                    slot.classList.remove('border-solid', 'shimmer');
+                }
+            }
+            
+            const btn = document.getElementById('start-game-btn');
+            const count = Object.keys(state.players).length;
+            btn.textContent = `Start Game (${count}/4)`;
+            if (count === 4) {
+                btn.disabled = false;
+                btn.className = "bg-primary text-on-primary px-16 py-5 rounded-full font-display-lg text-xl uppercase tracking-widest rainbow-glow cursor-pointer";
+            } else {
+                btn.disabled = true;
+                btn.className = "bg-primary/20 text-on-surface-variant/50 cursor-not-allowed px-16 py-5 rounded-full font-display-lg text-xl uppercase tracking-widest";
+            }
+        } else {
+            document.getElementById('lobby-state').classList.add('hidden');
+            document.getElementById('arena-state').classList.remove('hidden');
+            document.getElementById('arena-state').style.display = 'flex';
+            
+            for (let i = 0; i < 4; i++) {
+                const p = state.players[i];
+                document.getElementById(`name-${i}`).textContent = p.name;
+                document.getElementById(`avatar-${i}`).src = AVATARS[p.avatarIdx];
+                const card = document.getElementById(`card-${i}`);
+                card.classList.remove('timer-active-anim', 'ring-2', 'ring-primary', 'ring-secondary', 'bg-surface-bright');
+                if (state.turn === i) {
+                    card.classList.add('timer-active-anim', 'ring-2', 'bg-surface-bright');
+                    card.classList.add(i < 2 ? 'ring-secondary-container' : 'ring-primary-container');
+                }
+                
+                const time = state.timeRemaining[i];
+                document.getElementById(`timer-${i}`).textContent = `${Math.floor(time/60).toString().padStart(2,'0')}:${(time%60).toString().padStart(2,'0')}`;
+            }
+
+            renderBoard(state);
+            
+            const indicator = document.getElementById('turn-indicator');
+            const isMyTurn = myLocalSeats.includes(state.turn);
+            const activePlayer = state.players[state.turn];
+            indicator.textContent = isMyTurn ? "YOUR TURN" : `${activePlayer.name.toUpperCase()}'S TURN`;
+            indicator.className = `py-3 rounded-lg font-black uppercase tracking-widest text-xs transition-all ${isMyTurn ? 'bg-primary text-on-primary shadow-lg scale-105' : 'bg-surface-variant text-on-surface-variant opacity-50'}`;
+
+            document.getElementById('score-alpha').textContent = state.scores.alpha;
+            document.getElementById('score-beta').textContent = state.scores.beta;
+            renderRetreatPanel(state);
+            renderChat(state);
+
+            const log = document.getElementById('history-log');
+            log.innerHTML = '';
+            let pairs = [];
+            for(let i=0; i<state.moves.length; i+=2) pairs.push({a: state.moves[i], b: state.moves[i+1]});
+            pairs.forEach((p, idx) => {
+                const row = document.createElement('div');
+                row.className = "grid grid-cols-3 py-1 border-b border-white/5 items-center";
+                row.innerHTML = `<span class="opacity-30">${idx+1}.</span><span class="${p.a.p<2 ? 'text-secondary-fixed-dim' : 'text-primary-container'}">${p.a.n}</span><span class="${p.b ? (p.b.p<2 ? 'text-secondary-fixed-dim' : 'text-primary-container') : 'opacity-20'}">${p.b ? p.b.n : '...'}</span>`;
+                log.appendChild(row);
+            });
+
+            if (state.isGameOver && !isGameOverDismissed) {
+                document.getElementById('game-over-overlay').classList.remove('hidden');
+                document.getElementById('game-over-overlay').classList.add('flex');
+                document.getElementById('win-announcement').textContent = `TEAM ${state.winner} WINS!`;
+                document.getElementById('final-score').textContent = `FINAL SCORE: Alpha ${state.scores.alpha} - Beta ${state.scores.beta}`;
+                const reason = document.getElementById('win-reason');
+                reason.textContent = state.retreatOutcome ? `${state.retreatOutcome}.` : '';
+                reason.classList.toggle('hidden', !state.retreatOutcome);
+            }
+        }
+    }
+
+    function renderRetreatPanel(state) {
+        const panel = document.getElementById('retreat-panel');
+        if (state.isGameOver) {
+            panel.innerHTML = `<p class="text-[10px] font-label-mono text-on-surface-variant uppercase tracking-widest">${escapeHTML(state.retreatOutcome || 'Match complete')}</p>`;
+            return;
+        }
+        const request = state.retreatRequest;
+        if (!request) {
+            const canPropose = myLocalSeats.length > 0;
+            panel.innerHTML = `<div class="flex items-center justify-between gap-3"><div><p class="text-[10px] font-label-mono uppercase tracking-widest text-on-surface-variant">Team Decision</p><p class="text-xs text-on-surface-variant/70 mt-1">Retreat requires your teammate’s approval.</p></div><button ${canPropose ? '' : 'disabled'} class="shrink-0 px-3 py-2 rounded-lg border border-error/50 text-error text-[10px] font-bold uppercase tracking-widest hover:bg-error/10 disabled:opacity-40 disabled:cursor-not-allowed" onclick="proposeRetreat()">Propose Retreat</button></div>`;
+            return;
+        }
+        const proposer = state.players[request.requestedBy]?.name || 'A teammate';
+        const canRespond = myLocalSeats.some(id => teamForSeat(id) === request.team && id !== request.requestedBy);
+        panel.innerHTML = `<div class="rounded-lg border border-error/40 bg-error/5 p-3"><p class="text-[10px] font-label-mono text-error uppercase tracking-widest">Retreat proposal · Team ${request.team}</p><p class="text-xs text-on-surface mt-1">${escapeHTML(proposer)} is asking the team to retreat.</p>${canRespond ? '<div class="grid grid-cols-2 gap-2 mt-3"><button class="py-2 rounded text-[10px] font-bold uppercase tracking-wider bg-error text-on-error" onclick="respondToRetreat(true)">Accept</button><button class="py-2 rounded border border-outline-variant text-[10px] font-bold uppercase tracking-wider hover:bg-white/5" onclick="respondToRetreat(false)">Keep Playing</button></div>' : '<p class="text-[10px] text-on-surface-variant/70 mt-2">Waiting for the other teammate to decide.</p>'}</div>`;
+    }
+
+    function renderChat(state) {
+        const log = document.getElementById('chat-log');
+        log.innerHTML = '';
+        state.chat.forEach(message => {
+            const row = document.createElement('div');
+            if (message.system) {
+                row.className = 'text-[10px] leading-snug text-tertiary/80 font-label-mono border-l-2 border-tertiary/40 pl-2';
+                row.textContent = message.text;
+            } else {
+                const teamClass = message.seat < 2 ? 'text-secondary-container' : 'text-primary';
+                row.className = 'text-xs leading-snug break-words';
+                const name = document.createElement('span');
+                name.className = `font-bold ${teamClass}`;
+                name.textContent = `${message.name}: `;
+                const text = document.createElement('span');
+                text.className = 'text-on-surface-variant';
+                text.textContent = message.text;
+                row.append(name, text);
+            }
+            log.appendChild(row);
+        });
+        log.scrollTop = log.scrollHeight;
+    }
+
+    function renderBoard(state) {
+        const boardEl = document.getElementById('board');
+        boardEl.innerHTML = '';
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                const sq = document.createElement('div');
+                sq.className = `chess-tile flex items-center justify-center ${(r + c) % 2 === 0 ? 'chess-tile-light' : 'chess-tile-dark'}`;
+                
+                if (state.lastMove && state.lastMove.fr === r && state.lastMove.fc === c) sq.classList.add('last-move-from');
+                if (state.lastMove && state.lastMove.tr === r && state.lastMove.tc === c) sq.classList.add('last-move-to');
+                if (selectedSq && selectedSq.r === r && selectedSq.c === c) sq.classList.add('selected');
+                
+                const validMove = validMoves.find(m => m.r === r && m.c === c);
+                if (validMove) sq.classList.add(state.board[r][c] ? 'valid-capture' : 'valid-move');
+                
+                sq.onclick = () => handleSquareClick(r, c);
+                
+                const piece = state.board[r][c];
+                if (piece) {
+                    const team = piece === piece.toLowerCase() ? 'cyan' : 'magenta';
+                    const type = PIECES[piece.toLowerCase()];
+                    sq.innerHTML = `<svg class="piece-svg piece-team-${team}"><use href="#${type}"></use></svg>`;
+                }
+                boardEl.appendChild(sq);
+            }
+        }
+    }
+
+    function handleSquareClick(r, c) {
+        const state = getStore();
+        if (!state.gameStarted || state.isGameOver) return;
+        if (!myLocalSeats.includes(state.turn)) return; 
+
+        const piece = state.board[r][c];
+        const activeTeam = (state.turn < 2) ? 'cyan' : 'magenta';
+        const pieceTeam = piece ? (piece === piece.toLowerCase() ? 'cyan' : 'magenta') : null;
+
+        if (selectedSq) {
+            const move = validMoves.find(m => m.r === r && m.c === c);
+            if (move) {
+                executeMove(state, selectedSq.r, selectedSq.c, r, c);
+            } else if (pieceTeam === activeTeam) {
+                selectedSq = { r, c };
+                validMoves = calculateValidMoves(r, c, piece, state.board);
+            } else {
+                selectedSq = null;
+                validMoves = [];
+            }
+        } else if (pieceTeam === activeTeam) {
+            selectedSq = { r, c };
+            validMoves = calculateValidMoves(r, c, piece, state.board);
+        }
+        renderBoard(state);
+    }
+
+    function calculateValidMoves(r, c, piece, board) {
+        const moves = [];
+        const type = piece.toLowerCase();
+        const isCyan = piece === piece.toLowerCase();
+        const directions = {
+            'r': [[0,1],[0,-1],[1,0],[-1,0]],
+            'b': [[1,1],[1,-1],[-1,1],[-1,-1]],
+            'q': [[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]],
+            'n': [[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]]
+        };
+        if (type === 'p') {
+            const dir = isCyan ? 1 : -1;
+            const startRank = isCyan ? 1 : 6;
+            if (r+dir >= 0 && r+dir < 8 && !board[r+dir][c]) {
+                moves.push({r: r+dir, c: c});
+                if (r === startRank && !board[r+2*dir][c]) moves.push({r: r+2*dir, c: c});
+            }
+            for (let side of [-1, 1]) {
+                const tr = r+dir, tc = c+side;
+                if (tr >= 0 && tr < 8 && tc >= 0 && tc < 8) {
+                    const target = board[tr][tc];
+                    if (target && (target === target.toLowerCase()) !== isCyan) moves.push({r: tr, c: tc});
+                }
+            }
+        } else if (directions[type]) {
+            const isSlide = type !== 'n';
+            for (let [dr, dc] of directions[type]) {
+                let tr = r + dr, tc = c + dc;
+                while (tr >= 0 && tr < 8 && tc >= 0 && tc < 8) {
+                    const target = board[tr][tc];
+                    if (!target) {
+                        moves.push({r: tr, c: tc});
+                        if (!isSlide) break;
+                    } else {
+                        if ((target === target.toLowerCase()) !== isCyan) moves.push({r: tr, c: tc});
+                        break;
+                    }
+                    tr += dr; tc += dc;
+                }
+            }
+        }
+        return moves;
+    }
+
+    function executeMove(state, fr, fc, tr, tc) {
+        const piece = state.board[fr][fc];
+        const capture = state.board[tr][tc];
+
+        if (capture) {
+            const points = POINTS[capture.toLowerCase()];
+            if (state.turn < 2) state.scores.alpha += points;
+            else state.scores.beta += points;
+        }
+
+        state.board[tr][tc] = piece;
+        state.board[fr][fc] = '';
+        
+        if (piece.toLowerCase() === 'p') {
+            if ((piece === 'p' && tr === 7) || (piece === 'P' && tr === 0)) {
+                state.board[tr][tc] = piece === 'p' ? 'q' : 'Q';
+            }
+        }
+
+        const notation = `${String.fromCharCode(97+fc)}${8-fr} → ${String.fromCharCode(97+tc)}${8-tr}`;
+        state.moves.push({ n: notation, p: state.turn });
+        state.lastMove = { fr, fc, tr, tc };
+        
+        selectedSq = null;
+        validMoves = [];
+
+        const alphaQueens = state.board.flat().filter(p => p === 'q').length;
+        const betaQueens = state.board.flat().filter(p => p === 'Q').length;
+
+        if (alphaQueens === 0) {
+            state.isGameOver = true; state.winner = 'BETA';
+        } else if (betaQueens === 0) {
+            state.isGameOver = true; state.winner = 'ALPHA';
+        } else {
+            const idx = TURN_SEQUENCE.indexOf(state.turn);
+            state.turn = TURN_SEQUENCE[(idx + 1) % 4];
+        }
+        saveStore(state);
+    }
+
+    function startTicker() {
+        if (tickerInterval) clearInterval(tickerInterval);
+        tickerInterval = setInterval(() => {
+            const state = getStore();
+            if (!state.gameStarted || state.isGameOver) return;
+            
+            const now = Date.now();
+            const elapsed = Math.floor((now - state.lastTickerUpdate) / 1000);
+            
+            if (elapsed >= 1) {
+                state.timeRemaining[state.turn] -= elapsed;
+                state.lastTickerUpdate = now - (now % 1000);
+
+                if (state.timeRemaining[state.turn] <= 0) {
+                    state.timeRemaining[state.turn] = 0;
+                    state.isGameOver = true;
+                    state.winner = state.turn < 2 ? 'BETA' : 'ALPHA';
+                }
+                
+                localStorage.setItem(getStoreKey(), JSON.stringify(state));
+                syncUI();
+            }
+        }, 500);
+    }
+
+    window.addEventListener('storage', (e) => {
+        if (e.key === getStoreKey()) syncUI();
+    });
+    
+    initRoom();
+    startTicker();
+    syncUI();
+</script>
+</body></html>
