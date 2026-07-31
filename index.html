@@ -292,7 +292,7 @@
 <div class="flex items-center gap-3">
 <code class="flex-1 bg-black/40 px-3 py-2 rounded font-label-mono text-primary text-sm tracking-widest border border-primary/20" id="my-lobby-code">LOADING...</code>
 <button aria-label="Copy room invitation" class="p-2 rounded bg-surface hover:bg-surface-bright border border-outline-variant/30 text-on-surface-variant transition-colors" onclick="copyLobbyCode(event)">
-<span class="material-symbols-outlined text-sm">content_copy</span>
+<span class="material-symbols-outlined text-sm">COPY</span>
 </button>
 </div>
 </div>
@@ -437,6 +437,10 @@
 <div aria-live="polite" class="toast fixed bottom-5 left-1/2 -translate-x-1/2 z-[150] rounded-lg bg-surface-container-high border border-tertiary/40 px-4 py-3 text-sm text-on-surface shadow-xl" id="toast"></div>
 <script>
     let ROOM_ID = null;
+    let gameState = null;
+    let roomSocket = null;
+    let socketReconnectTimer = null;
+    let hasReceivedRoomState = false;
     const TURN_SEQUENCE = [0, 2, 1, 3]; // Alpha 1 -> Beta 1 -> Alpha 2 -> Beta 2
     const AVATARS = [
         makeAvatar('#00f1fe', '#114d6b', '&#9822;'),
@@ -486,6 +490,7 @@
         nameInput.addEventListener('keydown', (event) => {
             if (event.key === 'Enter') saveProfileName();
         });
+        connectToRoom();
     }
 
     function updateRoomDisplay() {
@@ -553,34 +558,79 @@
     }
 
     function getStore() {
-        try {
-            const state = JSON.parse(localStorage.getItem(getStoreKey())) || getInitialState();
-            state.chat ||= [];
-            state.retreatRequest ??= null;
-            state.retreatOutcome ??= null;
-            return state;
-        } catch { return getInitialState(); }
+        const state = gameState || getInitialState();
+        state.chat ||= [];
+        state.retreatRequest ??= null;
+        state.retreatOutcome ??= null;
+        return state;
     }
 
     function saveStore(state) {
-        localStorage.setItem(getStoreKey(), JSON.stringify(state));
+        gameState = state;
+        if (roomSocket?.readyState === WebSocket.OPEN) {
+            roomSocket.send(JSON.stringify({ type: 'state', roomId: ROOM_ID, state }));
+        }
         syncUI();
+    }
+
+    function getSocketUrl() {
+        const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        return `${protocol}//${location.host}`;
+    }
+
+    function connectToRoom() {
+        clearTimeout(socketReconnectTimer);
+        if (!location.host) {
+            setLobbyStatus('Open this game through the room server to play online.');
+            return;
+        }
+        if (roomSocket) roomSocket.close();
+        hasReceivedRoomState = false;
+        try {
+            const socket = new WebSocket(getSocketUrl());
+            roomSocket = socket;
+            socket.addEventListener('open', () => {
+                socket.send(JSON.stringify({ type: 'join', roomId: ROOM_ID }));
+                setLobbyStatus(`Connecting to ${ROOM_ID}…`);
+            });
+            socket.addEventListener('message', (event) => {
+                const message = JSON.parse(event.data);
+                if (message.type === 'state' && message.roomId === ROOM_ID) {
+                    gameState = message.state;
+                    hasReceivedRoomState = true;
+                    syncUI();
+                }
+                if (message.type === 'seat-claimed' && message.roomId === ROOM_ID) {
+                    if (!myLocalSeats.includes(message.seat)) myLocalSeats.push(message.seat);
+                    setLobbyStatus(`You joined ${message.seat < 2 ? 'Team Alpha' : 'Team Beta'} as ${message.player.name}.`);
+                }
+                if (message.type === 'seat-unavailable') showToast('That seat was just claimed by another player.');
+            });
+            socket.addEventListener('close', () => {
+                if (roomSocket !== socket) return;
+                setLobbyStatus('Connection lost. Reconnecting…');
+                socketReconnectTimer = setTimeout(connectToRoom, 1500);
+            });
+            socket.addEventListener('error', () => socket.close());
+        } catch {
+            setLobbyStatus('Could not connect to the room server.');
+        }
     }
 
     function claimSeat(id) {
         const state = getStore();
         if (state.players[id]) return; 
-        
-        state.players[id] = {
+        if (roomSocket?.readyState !== WebSocket.OPEN || !hasReceivedRoomState) {
+            showToast('Still connecting to the room. Please try again in a moment.');
+            return;
+        }
+        const player = {
             id: id,
             name: getProfileName(NAMES[id]),
             avatarIdx: id % AVATARS.length,
-            owner: true // simplified for local-sync logic
+            owner: true
         };
-        
-        if (!myLocalSeats.includes(id)) myLocalSeats.push(id);
-        saveStore(state);
-        setLobbyStatus(`You joined ${id < 2 ? 'Team Alpha' : 'Team Beta'} as ${state.players[id].name}.`);
+        roomSocket.send(JSON.stringify({ type: 'claim-seat', roomId: ROOM_ID, seat: id, player }));
     }
 
     function cycleAvatar(id) {
@@ -612,6 +662,8 @@
         selectedSq = null;
         validMoves = [];
         updateRoomDisplay();
+        gameState = null;
+        connectToRoom();
         setLobbyStatus('New room created. Choose a seat to begin.');
         syncUI();
     }
@@ -701,9 +753,10 @@
             selectedSq = null;
             validMoves = [];
             updateRoomDisplay();
+            gameState = null;
+            connectToRoom();
             syncUI();
-            const exists = localStorage.getItem(getStoreKey());
-            setLobbyStatus(exists ? `Joined room ${ROOM_ID}. Choose an available seat.` : `Joined room ${ROOM_ID}. This room has no saved lobby in this browser yet.`);
+            setLobbyStatus(`Joining room ${ROOM_ID}…`);
             document.getElementById('join-room-input').value = '';
         } else {
             setLobbyStatus('Use a complete room code in the format ROOM-ABC123.');
@@ -1049,16 +1102,11 @@
                     state.winner = state.turn < 2 ? 'BETA' : 'ALPHA';
                 }
                 
-                localStorage.setItem(getStoreKey(), JSON.stringify(state));
-                syncUI();
+                saveStore(state);
             }
         }, 500);
     }
 
-    window.addEventListener('storage', (e) => {
-        if (e.key === getStoreKey()) syncUI();
-    });
-    
     initRoom();
     startTicker();
     syncUI();
